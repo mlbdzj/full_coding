@@ -363,6 +363,105 @@
   color: var(--danger);
 }
 
+.release-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(22, 17, 38, 0.38);
+  backdrop-filter: blur(3px);
+  animation: release-modal-fade 0.16s ease-out;
+}
+
+.release-confirm-dialog {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  width: min(430px, 100%);
+  padding: 24px;
+  border: 1px solid #e9e4ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 70px -20px rgba(24, 12, 48, 0.5);
+  animation: release-modal-rise 0.18s ease-out;
+}
+
+.release-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff0f0;
+  color: var(--danger);
+}
+
+.release-confirm-content h3 {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.release-confirm-content p {
+  margin-top: 7px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.release-confirm-content strong {
+  color: var(--text-h);
+  font-weight: 650;
+}
+
+.release-confirm-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.release-confirm-actions button {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.release-confirm-delete {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+.release-confirm-delete:hover:not(:disabled) {
+  border-color: #a81f1f;
+  background: #a81f1f;
+  color: #fff;
+}
+
+@keyframes release-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes release-modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .release-modal-backdrop,
+  .release-confirm-dialog {
+    animation: none;
+  }
+}
+
 .release-progress-dot {
   display: inline-block;
   width: 10px;

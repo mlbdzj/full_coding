@@ -160,6 +160,7 @@ export default function ReleaseReportPanel() {
   const [saving, setSaving] = useState(false)
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [creatorWeek, setCreatorWeek] = useState<string | null>(null)
   const [formError, setFormError] = useState('')
 
@@ -386,21 +387,24 @@ export default function ReleaseReportPanel() {
     }
   }
 
+  const requestRemoveWeeklyReport = () => {
+    if (!report || deleting || saving || creating || editing) return
+    setFormError('')
+    setDeleteConfirmOpen(true)
+  }
+
+  const closeDeleteConfirm = () => {
+    if (!deleting) setDeleteConfirmOpen(false)
+  }
+
   const removeWeeklyReport = async () => {
     if (!report || deleting || saving || creating || editing) return
     const targetWeek = report.weekStart
-    if (
-      !window.confirm(
-        `确定删除 ${weekLabel(targetWeek)} 的整份周报吗？删除后无法恢复。`,
-      )
-    ) {
-      return
-    }
-
     setDeleting(true)
     setFormError('')
     try {
       await removeReleaseReport(targetWeek)
+      setDeleteConfirmOpen(false)
       const remaining = summaries.filter(
         (item) => item.weekStart !== targetWeek,
       )
@@ -424,6 +428,7 @@ export default function ReleaseReportPanel() {
         setSelectedWeek(nextWeek)
       }
     } catch (error: unknown) {
+      setDeleteConfirmOpen(false)
       setFormError(errorMessage(error))
     } finally {
       setDeleting(false)
@@ -720,7 +725,7 @@ export default function ReleaseReportPanel() {
                 type="button"
                 className="release-delete-report"
                 disabled={deleting}
-                onClick={removeWeeklyReport}
+                onClick={requestRemoveWeeklyReport}
               >
                 {deleting ? '删除中…' : '删除周报'}
               </button>
@@ -931,6 +936,64 @@ export default function ReleaseReportPanel() {
           </>
         )}
       </form>
+
+      {deleteConfirmOpen && report && (
+        <div
+          className="release-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) closeDeleteConfirm()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeDeleteConfirm()
+          }}
+        >
+          <div
+            className="release-confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="release-delete-title"
+            aria-describedby="release-delete-description"
+          >
+            <div className="release-confirm-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21">
+                <path
+                  d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.7"
+                />
+              </svg>
+            </div>
+            <div className="release-confirm-content">
+              <h3 id="release-delete-title">删除这份周报？</h3>
+              <p id="release-delete-description">
+                <strong>{weekLabel(report.weekStart)}</strong>{' '}
+                的整份周报将被永久删除，删除后无法恢复。
+              </p>
+            </div>
+            <div className="release-confirm-actions">
+              <button
+                type="button"
+                autoFocus
+                disabled={deleting}
+                onClick={closeDeleteConfirm}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="release-confirm-delete"
+                disabled={deleting}
+                onClick={removeWeeklyReport}
+              >
+                {deleting ? '删除中…' : '确认删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
