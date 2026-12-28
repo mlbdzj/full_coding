@@ -15,6 +15,7 @@ from pathlib import Path
 import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -84,10 +85,18 @@ def check_ready() -> None:
     """
     with connection() as conn:
         row = conn.execute(
-            "SELECT to_regclass('public.visits') IS NOT NULL AS ok"
+            """
+            SELECT to_regclass('public.visits') IS NOT NULL AS visits_ok,
+                   to_regclass('public.release_reports') IS NOT NULL AS report_ok
+            """
         ).fetchone()
-    if not row or not row["ok"]:
+    if not row or not row["visits_ok"]:
         raise RuntimeError("数据表 visits 不存在：请先执行 backend/sql/001_init.sql")
+    if not row["report_ok"]:
+        raise RuntimeError(
+            "数据表 release_reports 不存在：请先依次执行 "
+            "backend/sql/002_release_report.sql 和 003_weekly_release_reports.sql"
+        )
 
 
 def get_visit(visit_id: int) -> dict | None:
@@ -104,6 +113,70 @@ def list_visits() -> list[dict]:
             "SELECT * FROM visits ORDER BY visited_month DESC, id DESC"
         ).fetchall()
     return rows
+
+
+def list_release_reports() -> list[dict]:
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT week_start, jsonb_array_length(items) AS item_count, updated_at
+            FROM release_reports
+            ORDER BY week_start DESC
+            """
+        ).fetchall()
+    return rows
+
+
+def get_release_report(week_start) -> dict | None:
+    with connection() as conn:
+        row = conn.execute(
+            """
+            SELECT week_start, items, created_at, updated_at
+            FROM release_reports
+            WHERE week_start = %s
+            """,
+            (week_start,),
+        ).fetchone()
+    return row or None
+
+
+def create_release_report(week_start, items: list[dict]) -> dict | None:
+    now = _now()
+    with connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO release_reports
+                (week_start, items, created_at, updated_at)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (week_start) DO NOTHING
+            RETURNING week_start, items, created_at, updated_at
+            """,
+            (week_start, Jsonb(items), now, now),
+        ).fetchone()
+    return row or None
+
+
+def save_release_report(week_start, items: list[dict]) -> dict | None:
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE release_reports
+            SET items = %s, updated_at = %s
+            WHERE week_start = %s
+            RETURNING week_start, items, created_at, updated_at
+            """,
+            (Jsonb(items), _now(), week_start),
+        ).fetchone()
+    return row or None
+
+
+def delete_release_report(week_start) -> bool:
+    with connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM release_reports WHERE week_start = %s", (week_start,)
+        )
+        deleted = cursor.rowcount
+    return deleted > 0
 
 
 def create_visit(values: dict) -> dict:

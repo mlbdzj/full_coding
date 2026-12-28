@@ -1,11 +1,11 @@
 # full_learning
 
-TS + React 学习项目。当前功能：**人生轨迹地图** —— 在中国地图上点亮去过的省份和城市，记录地点、城市、到访月份、分类、评分和笔记。
+TS + React 学习项目。当前功能：**人生轨迹地图** —— 在中国地图上点亮去过的省份和城市，记录地点、城市、到访月份、分类、评分和笔记；**需求上线报表** —— 按周保存并编辑需求负责人、预计节点和排期状态。
 
 ## 结构
 
 - `frontend`：React 19 + TypeScript + Vite + ECharts，渲染中国省级行政区地图
-- `backend`：FastAPI + PostgreSQL（psycopg 3 连接池），持久化足迹记录
+- `backend`：FastAPI + PostgreSQL（psycopg 3 连接池），持久化足迹记录和上线报表
 
 ## 本地启动
 
@@ -20,8 +20,8 @@ uv run uvicorn app.main:app --reload --port 8000
 
 - 数据保存在 PostgreSQL：本地开发连测试库 `full_coding_dev`，线上用环境变量指向正式库 `full_coding`
 - 连接串只认 `DATABASE_URL`（本地写在 `backend/.env`，不入库）
-- `DEEPSEEK_API_KEY` 也只放 `backend/.env`；前端余额卡片走 `GET /api/balance`，浏览器里没有密钥
-- 表结构由 `backend/sql/001_init.sql` 管理，需手动执行一次；应用不会自动建表
+- 单密码门禁在 `backend/.env` 配置 `APP_PASSWORD` 与至少 32 位的 `SESSION_SECRET`；线上 HTTPS 环境设置 `COOKIE_SECURE=true`
+- 表结构由 `backend/sql/*.sql` 按编号管理，需手动执行一次；应用不会自动建表
 - 连不上数据库或表不存在时，启动阶段直接报错，不会带病运行
 - 接口文档：http://127.0.0.1:8000/docs
 
@@ -39,11 +39,18 @@ npm run dev
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/auth/status` | 查询当前是否已解锁 |
+| POST | `/api/auth/login` | 校验访问密码并签发会话 Cookie |
+| POST | `/api/auth/logout` | 清除会话 Cookie 并锁定 |
 | GET | `/api/visits` | 全部记录，按到访月份倒序 |
 | POST | `/api/visits` | 新增记录 |
 | PATCH | `/api/visits/{id}` | 修改记录 |
 | DELETE | `/api/visits/{id}` | 删除记录 |
-| GET | `/api/balance` | 代理 DeepSeek 余额查询（API Key 只在后端 `.env`） |
+| GET | `/api/release-reports` | 全部周报列表 |
+| GET | `/api/release-reports/{week_start}` | 读取某一周报表 |
+| POST | `/api/release-reports` | 新建本周报表，可选复制历史周 |
+| PUT | `/api/release-reports/{week_start}` | 保存某一周报表 |
+| DELETE | `/api/release-reports/{week_start}` | 删除某一周报表 |
 
 ## 地图数据
 

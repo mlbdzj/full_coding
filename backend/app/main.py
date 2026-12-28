@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import AsyncIterator
 
 import psycopg
@@ -6,12 +7,22 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-from . import db, deepseek
-from .schemas import VisitCreate, VisitOut, VisitUpdate
+from . import auth, db
+from .schemas import (
+    LoginRequest,
+    ReleaseReportCreate,
+    ReleaseReportOut,
+    ReleaseReportSummary,
+    ReleaseReportUpdate,
+    VisitCreate,
+    VisitOut,
+    VisitUpdate,
+)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    auth.ensure_configured()
     db.open_pool()
     try:
         db.check_ready()
@@ -21,6 +32,62 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="人生轨迹地图 API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def require_unlock(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or auth.is_public_path(path):
+        return await call_next(request)
+    if not auth.verify_session_token(request.cookies.get(auth.COOKIE_NAME)):
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "请先解锁"},
+            headers={"Cache-Control": "no-store"},
+        )
+    return await call_next(request)
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> JSONResponse:
+    return JSONResponse(
+        {"authenticated": auth.verify_session_token(request.cookies.get(auth.COOKIE_NAME))},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/auth/login", status_code=204)
+async def login(payload: LoginRequest, request: Request) -> Response:
+    client_id = request.client.host if request.client else "unknown"
+    retry_after = auth.retry_after_seconds(client_id)
+    if retry_after:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "尝试次数过多，请稍后再试"},
+            headers={
+                "Cache-Control": "no-store",
+                "Retry-After": str(retry_after),
+            },
+        )
+    if not auth.password_matches(payload.password):
+        auth.record_failure(client_id)
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "密码错误"},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    auth.clear_failures(client_id)
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    auth.set_session_cookie(response)
+    return response
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout() -> Response:
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    auth.clear_session_cookie(response)
+    return response
 
 
 @app.exception_handler(psycopg.OperationalError)
@@ -66,10 +133,47 @@ def delete_visit(visit_id: int) -> Response:
     return Response(status_code=204)
 
 
-@app.get("/api/balance")
-def get_balance() -> dict:
-    """代理 DeepSeek 余额查询，key 只留在后端。"""
-    try:
-        return deepseek.get_balance()
-    except deepseek.DeepSeekError as error:
-        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+@app.get("/api/release-reports", response_model=list[ReleaseReportSummary])
+def list_release_reports() -> list[dict]:
+    return db.list_release_reports()
+
+
+@app.get("/api/release-reports/{week_start}", response_model=ReleaseReportOut)
+def get_release_report(week_start: date) -> dict:
+    report = db.get_release_report(week_start)
+    if report is None:
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return report
+
+
+@app.post("/api/release-reports", response_model=ReleaseReportOut, status_code=201)
+def create_release_report(payload: ReleaseReportCreate) -> dict:
+    items: list[dict] = []
+    if payload.copy_from_week is not None:
+        source = db.get_release_report(payload.copy_from_week)
+        if source is None:
+            raise HTTPException(status_code=404, detail="要复制的历史周报不存在")
+        items = source["items"]
+
+    report = db.create_release_report(payload.week_start, items)
+    if report is None:
+        raise HTTPException(status_code=409, detail="该周报表已存在")
+    return report
+
+
+@app.put("/api/release-reports/{week_start}", response_model=ReleaseReportOut)
+def save_release_report(
+    week_start: date, payload: ReleaseReportUpdate
+) -> dict:
+    items = [item.model_dump(mode="json") for item in payload.items]
+    report = db.save_release_report(week_start, items)
+    if report is None:
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return report
+
+
+@app.delete("/api/release-reports/{week_start}", status_code=204)
+def delete_release_report(week_start: date) -> Response:
+    if not db.delete_release_report(week_start):
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return Response(status_code=204)
