@@ -8,8 +8,10 @@ import {
   updateReleaseReport,
 } from '../api'
 import {
+  RELEASE_NODE_PROGRESSES,
   RELEASE_NODE_STATUSES,
   type ReleaseItem,
+  type ReleaseNodeProgress,
   type ReleaseNodeStatus,
   type ReleaseReport,
   type ReleaseReportSummary,
@@ -19,9 +21,16 @@ import './ReleaseReportPanel.css'
 type LoadStatus = 'loading' | 'ready' | 'error'
 
 const STATUS_LABELS: Record<ReleaseNodeStatus, string> = {
-  launch: '预计上线',
-  complete: '预计完成',
   pending: '待排期',
+  complete: '预计完成',
+  verify: '预计验证',
+  launch: '预计上线',
+}
+
+const PROGRESS_LABELS: Record<ReleaseNodeProgress, string> = {
+  normal: '正常',
+  risk: '风险',
+  delayed: '延期',
 }
 
 function localDateValue(date: Date): string {
@@ -73,9 +82,9 @@ function weekLabel(weekStart: string): string {
 function nodeTone(
   item: ReleaseItem,
   today: string,
-): 'launch' | 'complete' | 'today' | 'pending' {
+): 'launch' | 'complete' | 'verify' | 'today' | 'pending' {
   if (item.status === 'pending' || !item.plannedDate) return 'pending'
-  if (item.plannedDate === today) return 'today'
+  if (item.isToday || item.plannedDate === today) return 'today'
   return item.status
 }
 
@@ -124,6 +133,7 @@ export default function ReleaseReportPanel() {
   const [draft, setDraft] = useState<ReleaseItem[]>([])
   const [saving, setSaving] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [creatorWeek, setCreatorWeek] = useState<string | null>(null)
   const [formError, setFormError] = useState('')
 
   useEffect(() => {
@@ -133,11 +143,13 @@ export default function ReleaseReportPanel() {
       .then(async (list) => {
         if (cancelled) return
         setSummaries(list)
-        const data = list.some((item) => item.weekStart === selectedWeek)
+        const exists = list.some((item) => item.weekStart === selectedWeek)
+        const data = exists
           ? await getReleaseReport(selectedWeek)
           : null
         if (cancelled) return
         setReport(data)
+        setCreatorWeek(exists ? null : selectedWeek)
         setLoadStatus('ready')
       })
       .catch((error: unknown) => {
@@ -160,21 +172,30 @@ export default function ReleaseReportPanel() {
   }, [report])
 
   const weekOptions = useMemo(() => {
-    const weeks = new Set([currentWeek, ...summaries.map((item) => item.weekStart)])
+    const weeks = new Set([
+      currentWeek,
+      ...summaries.map((item) => item.weekStart),
+      ...(creatorWeek ? [creatorWeek] : []),
+    ])
     return [...weeks].sort((a, b) => b.localeCompare(a))
-  }, [currentWeek, summaries])
+  }, [creatorWeek, currentWeek, summaries])
 
-  const previousSummary = summaries.find((item) => item.weekStart < currentWeek)
   const isCurrentWeek = selectedWeek === currentWeek
+  const creatorExists = creatorWeek
+    ? summaries.some((item) => item.weekStart === creatorWeek)
+    : false
+  const copySourceSummary = creatorWeek
+    ? summaries.find((item) => item.weekStart < creatorWeek)
+    : undefined
   const today = localDateValue(new Date())
 
   const selectWeek = (weekStart: string) => {
-    if (
-      weekStart === selectedWeek ||
-      editing ||
-      saving ||
-      creating
-    ) {
+    if (editing || saving || creating) {
+      return
+    }
+    setCreatorWeek(null)
+    if (weekStart === selectedWeek) {
+      setFormError('')
       return
     }
     setLoadStatus('loading')
@@ -184,16 +205,39 @@ export default function ReleaseReportPanel() {
     setSelectedWeek(weekStart)
   }
 
-  const createWeeklyReport = async (copyFromWeek: string | null) => {
+  const beginCreate = () => {
+    if (editing || saving || creating) return
+    const occupied = new Set(summaries.map((item) => item.weekStart))
+    const candidates = [
+      addDays(currentWeek, -7),
+      currentWeek,
+      addDays(currentWeek, 7),
+    ]
+    const target =
+      candidates.find((week) => !occupied.has(week)) ?? addDays(currentWeek, 7)
+    setFormError('')
+    setCreatorWeek(target)
+  }
+
+  const cancelCreate = () => {
     if (creating) return
+    setFormError('')
+    setCreatorWeek(null)
+  }
+
+  const createWeeklyReport = async (copyFromWeek: string | null) => {
+    if (creating || !creatorWeek || creatorExists) return
+    const targetWeek = creatorWeek
     setCreating(true)
     setFormError('')
     try {
       const created = await createReleaseReport({
-        weekStart: currentWeek,
+        weekStart: targetWeek,
         copyFromWeek,
       })
+      setSelectedWeek(targetWeek)
       setReport(created)
+      setCreatorWeek(null)
       setSummaries((items) => mergeSummary(items, created))
       setDraft(created.items.map((item) => ({ ...item })))
       setEditing(true)
@@ -205,7 +249,7 @@ export default function ReleaseReportPanel() {
   }
 
   const beginEdit = () => {
-    if (!report || !isCurrentWeek) return
+    if (!report) return
     setDraft(report.items.map((item) => ({ ...item })))
     setFormError('')
     setEditing(true)
@@ -227,7 +271,9 @@ export default function ReleaseReportPanel() {
   const changeStatus = (id: string, status: ReleaseNodeStatus) => {
     updateItem(id, {
       status,
-      ...(status === 'pending' ? { plannedDate: null } : {}),
+      ...(status === 'pending'
+        ? { plannedDate: null, progress: 'normal' as const, isToday: false }
+        : {}),
     })
   }
 
@@ -240,6 +286,8 @@ export default function ReleaseReportPanel() {
         owner: '',
         plannedDate: null,
         status: 'pending',
+        progress: 'normal',
+        isToday: false,
       },
     ])
     setFormError('')
@@ -251,7 +299,7 @@ export default function ReleaseReportPanel() {
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
-    if (!report || !isCurrentWeek) return
+    if (!report || creatorWeek) return
 
     const items = draft.map((item) => ({
       ...item,
@@ -301,8 +349,8 @@ export default function ReleaseReportPanel() {
             <label htmlFor="release-week-select">周报期次</label>
             <select
               id="release-week-select"
-              value={selectedWeek}
-              disabled={editing || saving || creating}
+              value={creatorWeek ?? selectedWeek}
+              disabled={editing || saving || creating || creatorWeek !== null}
               onChange={(event) => selectWeek(event.target.value)}
             >
               {weekOptions.map((week) => (
@@ -317,12 +365,28 @@ export default function ReleaseReportPanel() {
             </select>
           </div>
 
-          {loadStatus === 'ready' && !isCurrentWeek && (
-            <span className="release-history-badge">历史周报 · 只读</span>
-          )}
-          {loadStatus === 'ready' && isCurrentWeek && report && (
-            <span className="release-current-badge">本周</span>
-          )}
+          <div className="release-week-actions">
+            {loadStatus === 'ready' && report && !creatorWeek && (
+              <span
+                className={
+                  isCurrentWeek
+                    ? 'release-current-badge'
+                    : 'release-history-badge'
+                }
+              >
+                {isCurrentWeek ? '日历本周' : '历史周报 · 可编辑'}
+              </span>
+            )}
+            {loadStatus === 'ready' && !editing && !creatorWeek && (
+              <button
+                type="button"
+                className="release-new-button"
+                onClick={beginCreate}
+              >
+                ＋ 新建周报
+              </button>
+            )}
+          </div>
         </div>
 
         <header className="release-report-header">
@@ -337,6 +401,7 @@ export default function ReleaseReportPanel() {
 
           {loadStatus === 'ready' &&
             report &&
+            !creatorWeek &&
             (editing ? (
               <div className="release-report-actions">
                 <button
@@ -350,7 +415,7 @@ export default function ReleaseReportPanel() {
                   {saving ? '保存中…' : '保存修改'}
                 </button>
               </div>
-            ) : isCurrentWeek ? (
+            ) : (
               <button
                 type="button"
                 className="release-edit-button"
@@ -359,7 +424,7 @@ export default function ReleaseReportPanel() {
                 <PencilIcon />
                 编辑表格
               </button>
-            ) : null)}
+            ))}
         </header>
 
         {loadStatus === 'loading' && (
@@ -375,56 +440,98 @@ export default function ReleaseReportPanel() {
           </div>
         )}
 
-        {loadStatus === 'ready' && !report && isCurrentWeek && (
+        {loadStatus === 'ready' && creatorWeek && !editing && (
           <div className="release-create-empty">
-            <h3>本周还没有上线报表</h3>
-            <p>每周报表独立保存；新建或复制都不会修改历史周报。</p>
-            {previousSummary && (
+            <h3>新建{weekLabel(creatorWeek)}</h3>
+            <p>
+              周报可以在下一周补写；报表按所选归属周期独立保存，不随创建日期改变。
+            </p>
+            <div className="release-period-field">
+              <label htmlFor="release-new-period">报表归属周期</label>
+              <input
+                id="release-new-period"
+                type="date"
+                value={creatorWeek}
+                disabled={creating}
+                onChange={(event) => {
+                  if (!event.target.value) return
+                  setFormError('')
+                  setCreatorWeek(
+                    weekStartValue(parseDate(event.target.value)),
+                  )
+                }}
+              />
+              <span>选择该周任意一天，自动归到 {weekLabel(creatorWeek)}</span>
+            </div>
+            {creatorExists ? (
               <p className="release-copy-source">
-                可复制 {weekLabel(previousSummary.weekStart)} 的内容作为起点。
+                该周期已有报表，可直接打开继续编辑。
               </p>
-            )}
+            ) : copySourceSummary ? (
+              <p className="release-copy-source">
+                可复制 {weekLabel(copySourceSummary.weekStart)} 的内容作为起点。
+              </p>
+            ) : null}
             {formError && (
               <p className="release-form-error" role="alert">
                 {formError}
               </p>
             )}
             <div className="release-create-actions">
-              {previousSummary && (
+              {creatorExists ? (
                 <button
                   type="button"
                   className="primary"
                   disabled={creating}
-                  onClick={() => createWeeklyReport(previousSummary.weekStart)}
+                  onClick={() => selectWeek(creatorWeek)}
                 >
-                  {creating ? '创建中…' : '复制上期并新建'}
+                  打开该周报表
+                </button>
+              ) : (
+                <>
+                  {copySourceSummary && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={creating}
+                      onClick={() =>
+                        createWeeklyReport(copySourceSummary.weekStart)
+                      }
+                    >
+                      {creating ? '创建中…' : '复制上期并新建'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={copySourceSummary ? '' : 'primary'}
+                    disabled={creating}
+                    onClick={() => createWeeklyReport(null)}
+                  >
+                    创建空白报表
+                  </button>
+                </>
+              )}
+              {report && (
+                <button type="button" disabled={creating} onClick={cancelCreate}>
+                  取消新建
                 </button>
               )}
-              <button
-                type="button"
-                className={previousSummary ? '' : 'primary'}
-                disabled={creating}
-                onClick={() => createWeeklyReport(null)}
-              >
-                创建空白报表
-              </button>
             </div>
           </div>
         )}
 
-        {loadStatus === 'ready' && report && !editing && (
+        {loadStatus === 'ready' && report && !editing && !creatorWeek && (
           <>
             {report.items.length === 0 ? (
               <p className="release-report-state">
-                {isCurrentWeek
-                  ? '本周暂无需求节点，点击「编辑表格」添加。'
-                  : '该周没有需求节点。'}
+                {isCurrentWeek ? '本周' : '该周'}
+                暂无需求节点，点击「编辑表格」添加。
               </p>
             ) : (
               <div className="release-table-scroll">
                 <table
                   className="release-table"
-                  style={{ minWidth: `${470 + dates.length * 108}px` }}
+                  style={{ minWidth: `${520 + dates.length * 108}px` }}
                 >
                   <colgroup>
                     <col className="release-col-requirement" />
@@ -460,7 +567,9 @@ export default function ReleaseReportPanel() {
                               {item.plannedDate === date && (
                                 <span
                                   className={`release-dot release-dot--${tone}`}
-                                  title={`${shortDate(date)} ${STATUS_LABELS[item.status]}`}
+                                  title={`${shortDate(date)} ${
+                                    tone === 'today' ? '当日节点 · ' : ''
+                                  }${STATUS_LABELS[item.status]}`}
                                 />
                               )}
                             </td>
@@ -469,7 +578,26 @@ export default function ReleaseReportPanel() {
                             {item.status === 'pending' ? (
                               <span className="release-pending">待排期</span>
                             ) : (
-                              STATUS_LABELS[item.status]
+                              <div className="release-node-summary">
+                                <span>{STATUS_LABELS[item.status]}</span>
+                                {(item.isToday ||
+                                  item.progress !== 'normal') && (
+                                  <div className="release-node-tags">
+                                    {item.isToday && (
+                                      <span className="release-node-tag release-node-tag--today">
+                                        当日节点
+                                      </span>
+                                    )}
+                                    {item.progress !== 'normal' && (
+                                      <span
+                                        className={`release-node-tag release-node-tag--${item.progress}`}
+                                      >
+                                        {PROGRESS_LABELS[item.progress]}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -487,17 +615,29 @@ export default function ReleaseReportPanel() {
               </span>
               <span>
                 <i className="release-dot release-dot--complete" />
-                预计完成 / 验证
+                预计完成
+              </span>
+              <span>
+                <i className="release-dot release-dot--verify" />
+                预计验证
               </span>
               <span>
                 <i className="release-dot release-dot--today" />
                 当日节点
               </span>
+              <span>
+                <i className="release-progress-dot release-progress-dot--risk" />
+                风险
+              </span>
+              <span>
+                <i className="release-progress-dot release-progress-dot--delayed" />
+                延期
+              </span>
             </div>
           </>
         )}
 
-        {loadStatus === 'ready' && report && editing && (
+        {loadStatus === 'ready' && report && editing && !creatorWeek && (
           <>
             <div className="release-edit-scroll">
               <table className="release-edit-table">
@@ -505,7 +645,8 @@ export default function ReleaseReportPanel() {
                   <tr>
                     <th scope="col">需求 / 负责人</th>
                     <th scope="col">预计日期</th>
-                    <th scope="col">节点状态</th>
+                    <th scope="col">节点类型</th>
+                    <th scope="col">进度 / 标记</th>
                     <th scope="col">操作</th>
                   </tr>
                 </thead>
@@ -551,7 +692,7 @@ export default function ReleaseReportPanel() {
                         </td>
                         <td>
                           <select
-                            aria-label={`${rowLabel}节点状态`}
+                            aria-label={`${rowLabel}节点类型`}
                             value={item.status}
                             disabled={saving}
                             onChange={(event) =>
@@ -567,6 +708,40 @@ export default function ReleaseReportPanel() {
                               </option>
                             ))}
                           </select>
+                        </td>
+                        <td>
+                          <div className="release-edit-flags">
+                            <select
+                              aria-label={`${rowLabel}进度标记`}
+                              value={item.progress}
+                              disabled={saving || item.status === 'pending'}
+                              onChange={(event) =>
+                                updateItem(item.id, {
+                                  progress: event.target
+                                    .value as ReleaseNodeProgress,
+                                })
+                              }
+                            >
+                              {RELEASE_NODE_PROGRESSES.map((value) => (
+                                <option key={value} value={value}>
+                                  {PROGRESS_LABELS[value]}
+                                </option>
+                              ))}
+                            </select>
+                            <label className="release-today-check">
+                              <input
+                                type="checkbox"
+                                checked={item.isToday}
+                                disabled={saving || item.status === 'pending'}
+                                onChange={(event) =>
+                                  updateItem(item.id, {
+                                    isToday: event.target.checked,
+                                  })
+                                }
+                              />
+                              当日节点
+                            </label>
+                          </div>
                         </td>
                         <td>
                           <button

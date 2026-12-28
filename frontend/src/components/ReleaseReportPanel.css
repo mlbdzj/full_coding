@@ -46,6 +46,30 @@
   cursor: not-allowed;
 }
 
+.release-week-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.release-new-button {
+  padding: 7px 12px;
+  border-color: #c9d9f5;
+  background: #f8fbff;
+  color: #2864dc;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.release-new-button:hover:not(:disabled) {
+  border-color: #8eaff0;
+  background: #f0f6ff;
+  color: #1f55c7;
+}
+
 .release-current-badge,
 .release-history-badge {
   display: inline-block;
@@ -155,7 +179,7 @@
 }
 
 .release-col-note {
-  width: 122px;
+  width: 164px;
 }
 
 .release-table th {
@@ -229,6 +253,10 @@
   background: #409471;
 }
 
+.release-dot--verify {
+  background: #2f9e8f;
+}
+
 .release-dot--today {
   background: #d8911f;
 }
@@ -253,6 +281,45 @@
   font-weight: 600;
 }
 
+.release-node-summary {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.release-node-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.release-node-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.release-node-tag--today {
+  background: #fff2dc;
+  color: #b56a0b;
+}
+
+.release-node-tag--risk {
+  background: #fff4df;
+  color: #a65d00;
+}
+
+.release-node-tag--delayed {
+  background: #fdecec;
+  color: #bd3935;
+}
+
 .release-legend {
   display: flex;
   flex-wrap: wrap;
@@ -271,6 +338,21 @@
 .release-legend .release-dot {
   width: 9px;
   height: 9px;
+}
+
+.release-progress-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.release-progress-dot--risk {
+  background: #d88a13;
+}
+
+.release-progress-dot--delayed {
+  background: #d0524d;
 }
 
 .release-report-state,
@@ -323,6 +405,35 @@
   color: #4d6487;
 }
 
+.release-period-field {
+  display: grid;
+  grid-template-columns: auto minmax(190px, 230px);
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 560px;
+  margin: 18px auto 0;
+  text-align: left;
+}
+
+.release-period-field label {
+  color: #3d4d64;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.release-period-field input {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-size: 14px;
+}
+
+.release-period-field > span {
+  grid-column: 2;
+  color: #7a889b;
+  font-size: 12px;
+}
+
 .release-create-actions {
   display: flex;
   flex-wrap: wrap;
@@ -338,7 +449,7 @@
 
 .release-edit-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 900px;
   border-collapse: collapse;
 }
 
@@ -352,7 +463,7 @@
 }
 
 .release-edit-table th:first-child {
-  width: 46%;
+  width: 36%;
 }
 
 .release-edit-table td {
@@ -375,6 +486,33 @@
 .release-edit-table input:disabled {
   background: #f4f6f9;
   color: #8995a6;
+  cursor: not-allowed;
+}
+
+.release-edit-flags {
+  display: grid;
+  gap: 8px;
+}
+
+.release-today-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #526176;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.release-edit-table .release-today-check input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: #d8911f;
+}
+
+.release-today-check:has(input:disabled) {
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -436,6 +574,18 @@
   .release-current-badge,
   .release-history-badge {
     align-self: flex-start;
+  }
+
+  .release-week-actions {
+    justify-content: flex-start;
+  }
+
+  .release-period-field {
+    grid-template-columns: 1fr;
+  }
+
+  .release-period-field > span {
+    grid-column: 1;
   }
 
   .release-report-header {

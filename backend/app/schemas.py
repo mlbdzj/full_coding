@@ -43,7 +43,8 @@ class VisitOut(VisitBase):
     updated_at: datetime
 
 
-ReleaseNodeStatus = Literal["launch", "complete", "pending"]
+ReleaseNodeStatus = Literal["launch", "complete", "verify", "pending"]
+ReleaseProgress = Literal["normal", "risk", "delayed"]
 ReleaseTitle = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
@@ -60,13 +61,19 @@ class ReleaseItem(BaseModel):
     owner: ReleaseOwner
     planned_date: date | None = None
     status: ReleaseNodeStatus = "pending"
+    progress: ReleaseProgress = "normal"
+    is_today: bool = False
 
     @model_validator(mode="after")
     def validate_planned_date(self) -> Self:
         if self.status == "pending" and self.planned_date is not None:
             raise ValueError("待排期事项不能填写预计日期")
+        if self.status == "pending" and self.is_today:
+            raise ValueError("待排期事项不能标记为当日节点")
+        if self.status == "pending" and self.progress != "normal":
+            raise ValueError("待排期事项不能设置风险或延期标记")
         if self.status != "pending" and self.planned_date is None:
-            raise ValueError("预计上线或完成事项必须填写预计日期")
+            raise ValueError("已排期事项必须填写预计日期")
         return self
 
 

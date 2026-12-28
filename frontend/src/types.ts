@@ -27,8 +27,16 @@ export type Visit = {
 export type VisitInput = Omit<Visit, 'id' | 'createdAt' | 'updatedAt'>
 export type VisitPatch = Partial<VisitInput>
 
-export const RELEASE_NODE_STATUSES = ['launch', 'complete', 'pending'] as const
+export const RELEASE_NODE_STATUSES = [
+  'pending',
+  'complete',
+  'verify',
+  'launch',
+] as const
 export type ReleaseNodeStatus = (typeof RELEASE_NODE_STATUSES)[number]
+
+export const RELEASE_NODE_PROGRESSES = ['normal', 'risk', 'delayed'] as const
+export type ReleaseNodeProgress = (typeof RELEASE_NODE_PROGRESSES)[number]
 
 export type ReleaseItem = {
   id: string
@@ -36,6 +44,8 @@ export type ReleaseItem = {
   owner: string
   plannedDate: string | null
   status: ReleaseNodeStatus
+  progress: ReleaseNodeProgress
+  isToday: boolean
 }
 
 export type ReleaseReport = {
