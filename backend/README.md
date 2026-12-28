@@ -30,10 +30,7 @@ Copy-Item .env.example .env
 # 在服务器上（把仓库里的 SQL 传上去后执行）
 scp backend/sql/001_init.sql root@服务器IP:/opt/pg/
 docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/001_init.sql
-docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/002_release_report.sql
-docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/003_weekly_release_reports.sql
-docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/004_release_node_details.sql
-docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/005_release_item_types.sql
+docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/002_release_reports.sql
 ```
 
 也可以在本机装过 psql 的前提下，直接走隧道执行 `psql $env:DATABASE_URL -f backend\sql\001_init.sql`。
@@ -59,13 +56,13 @@ uv run uvicorn app.main:app --reload --port 8000
 
 - 本地：`backend/.env` 指向 `full_coding_dev`
 - 线上：在服务器设置环境变量 `DATABASE_URL=...full_coding...`；`load_dotenv` 不覆盖已存在的变量，所以真实环境变量优先，`.env` 只在本地生效
-- 正式库同样需要按编号执行 `sql/001_init.sql`、`sql/002_release_report.sql`、`sql/003_weekly_release_reports.sql`、`sql/004_release_node_details.sql` 和 `sql/005_release_item_types.sql`
+- 正式库同样需要按编号执行 `sql/001_init.sql` 和 `sql/002_release_reports.sql`
 
 ## 表结构管理
 
-- `sql/001_init.sql` 管理足迹表；`002` 创建初始报表数据；`003` 升级为按周保存的 `release_reports`；`004` 补充进度和当日标记；`005` 补充事项类型
+- `sql/001_init.sql` 管理足迹表；`sql/002_release_reports.sql` 直接创建最终的按周报表结构，并写入包含事项类型、进度和当日标记的初始数据
 - 应用启动只做 `to_regclass` 检查，不建表、不改表，因此运行账号可以只给 DML 权限
-- 后续改结构时**新增** `002_xxx.sql`，不要修改 `001_init.sql`：已执行过的库不会重跑它
+- 后续改结构时新增更高编号的迁移文件，不修改已经执行过的脚本
 - SQL 文件里是裸 `CREATE TABLE`，重复执行会报 `already exists`，正说明已建好
 - 文件头是纯 ASCII 且在 `SET client_encoding` 之前不含非 ASCII 字符，容器 locale 不是 UTF-8 也不会乱码
 

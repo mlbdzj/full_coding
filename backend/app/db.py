@@ -81,7 +81,7 @@ def _now() -> datetime:
 def check_ready() -> None:
     """启动自检：库能连上、表已建好。
 
-    这里只做检查，不建表；建表见 backend/sql/001_init.sql。
+    这里只做检查，不建表；建表见 backend/sql/001_init.sql 和 002_release_reports.sql。
     """
     with connection() as conn:
         row = conn.execute(
@@ -94,8 +94,7 @@ def check_ready() -> None:
         raise RuntimeError("数据表 visits 不存在：请先执行 backend/sql/001_init.sql")
     if not row["report_ok"]:
         raise RuntimeError(
-            "数据表 release_reports 不存在：请先依次执行 "
-            "backend/sql/002_release_report.sql 和 003_weekly_release_reports.sql"
+            "数据表 release_reports 不存在：请执行 backend/sql/002_release_reports.sql"
         )
 
 
