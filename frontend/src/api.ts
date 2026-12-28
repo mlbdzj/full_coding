@@ -10,10 +10,14 @@ import type {
 
 const BASE = '/api/visits'
 const REPORT_BASE = '/api/release-reports'
+export const AUTH_REQUIRED_EVENT = 'personal-tool-auth-required'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   if (!response.ok) {
+    if (response.status === 401 && !url.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+    }
     let message = `请求失败（${response.status}）`
     try {
       const body = (await response.json()) as { detail?: unknown }
@@ -71,6 +75,19 @@ export const updateReleaseReport = (
 
 export const removeReleaseReport = (weekStart: string) =>
   request<void>(`${REPORT_BASE}/${weekStart}`, { method: 'DELETE' })
+
+export const getAuthStatus = () =>
+  request<{ authenticated: boolean }>('/api/auth/status')
+
+export const loginWithPassword = (password: string) =>
+  request<void>('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+
+export const logoutSession = () =>
+  request<void>('/api/auth/logout', { method: 'POST' })
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '请求失败'

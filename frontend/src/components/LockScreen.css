@@ -1,0 +1,132 @@
+.lock-screen {
+  display: grid;
+  gap: 14px;
+  width: min(410px, 100%);
+}
+
+.lock-card {
+  padding: 34px 32px 30px;
+  border: 1px solid rgba(230, 226, 236, 0.9);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 24px 60px -30px rgba(45, 27, 80, 0.42),
+    0 4px 18px -12px rgba(45, 27, 80, 0.2);
+  text-align: center;
+  animation: lock-card-in 0.24s ease-out;
+}
+
+.lock-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #efe5ff, #e5f1ff);
+  color: #6d3fe0;
+}
+
+.lock-eyebrow {
+  margin: 0;
+  color: #8c7da5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.lock-card h1 {
+  margin: 4px 0 0;
+  color: var(--text-h);
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.lock-subtitle {
+  margin-top: 5px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.lock-form {
+  margin-top: 26px;
+  text-align: left;
+}
+
+.lock-form label {
+  display: block;
+  margin-bottom: 7px;
+  color: #41394f;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.lock-password-field {
+  position: relative;
+}
+
+.lock-password-field input {
+  padding: 11px 64px 11px 13px;
+  border-color: #ddd6e8;
+  font-size: 15px;
+}
+
+.lock-password-field input:focus-visible {
+  border-color: var(--accent-border);
+}
+
+.lock-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: #7a6a94;
+  font-size: 12px;
+  transform: translateY(-50%);
+}
+
+.lock-password-toggle:hover:not(:disabled) {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.lock-error {
+  margin-top: 10px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.lock-submit {
+  width: 100%;
+  margin-top: 18px;
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.lock-footnote {
+  color: #8b8398;
+  font-size: 12px;
+  text-align: center;
+}
+
+@keyframes lock-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@media (max-width: 480px) {
+  .lock-card {
+    padding: 30px 22px 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-card {
+    animation: none;
+  }
+}

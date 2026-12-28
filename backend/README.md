@@ -47,6 +47,14 @@ uv run uvicorn app.main:app --reload --port 8000
 
 启动时会自检：连不上库、或表还没建，都会在启动阶段直接报错退出。
 
+## 单密码门禁
+
+- `APP_PASSWORD`：访问密码，只在后端 `.env` 或服务器环境变量中配置
+- `SESSION_SECRET`：至少 32 位随机字符串，用于签名会话 Cookie；修改密码后旧会话自动失效
+- `SESSION_TTL_HOURS`：登录有效期，默认 `168` 小时（7 天）
+- `COOKIE_SECURE`：本地 HTTP 为 `false`，正式 HTTPS 环境设为 `true`
+- 除 `/api/auth/*` 外的接口及接口文档都要求有效会话；同一 IP 连续失败 5 次后默认限制 15 分钟
+
 ## 环境区分
 
 - 本地：`backend/.env` 指向 `full_coding_dev`

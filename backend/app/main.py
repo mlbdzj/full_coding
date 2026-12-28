@@ -7,8 +7,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-from . import db
+from . import auth, db
 from .schemas import (
+    LoginRequest,
     ReleaseReportCreate,
     ReleaseReportOut,
     ReleaseReportSummary,
@@ -21,6 +22,7 @@ from .schemas import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    auth.ensure_configured()
     db.open_pool()
     try:
         db.check_ready()
@@ -30,6 +32,62 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="人生轨迹地图 API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def require_unlock(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or auth.is_public_path(path):
+        return await call_next(request)
+    if not auth.verify_session_token(request.cookies.get(auth.COOKIE_NAME)):
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "请先解锁"},
+            headers={"Cache-Control": "no-store"},
+        )
+    return await call_next(request)
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> JSONResponse:
+    return JSONResponse(
+        {"authenticated": auth.verify_session_token(request.cookies.get(auth.COOKIE_NAME))},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/auth/login", status_code=204)
+async def login(payload: LoginRequest, request: Request) -> Response:
+    client_id = request.client.host if request.client else "unknown"
+    retry_after = auth.retry_after_seconds(client_id)
+    if retry_after:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "尝试次数过多，请稍后再试"},
+            headers={
+                "Cache-Control": "no-store",
+                "Retry-After": str(retry_after),
+            },
+        )
+    if not auth.password_matches(payload.password):
+        auth.record_failure(client_id)
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "密码错误"},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    auth.clear_failures(client_id)
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    auth.set_session_cookie(response)
+    return response
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout() -> Response:
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    auth.clear_session_cookie(response)
+    return response
 
 
 @app.exception_handler(psycopg.OperationalError)

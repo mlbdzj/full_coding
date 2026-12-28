@@ -4,10 +4,18 @@
   padding: 28px 24px 40px;
 }
 
+.app-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 .app-nav {
   display: inline-flex;
   gap: 4px;
-  margin-bottom: 20px;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -31,6 +39,28 @@
   color: var(--accent);
   font-weight: 650;
   box-shadow: 0 2px 8px rgba(31, 23, 46, 0.08);
+}
+
+.app-lock-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-color: #dcd5e7;
+  background: rgba(255, 255, 255, 0.78);
+  color: #5f5670;
+  font-size: 14px;
+}
+
+.app-lock-button:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: #fff;
+  color: var(--accent);
+}
+
+.auth-checking {
+  color: var(--text);
+  font-size: 14px;
 }
 
 .report-page {
