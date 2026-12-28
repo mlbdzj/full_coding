@@ -1,7 +1,7 @@
-import BalanceCard from './components/BalanceCard'
 import { useEffect, useMemo, useState } from 'react'
 import ChinaMap from './components/ChinaMap'
 import ProvincePanel from './components/ProvincePanel'
+import ReleaseReportPanel from './components/ReleaseReportPanel'
 import {
   createVisit,
   errorMessage,
@@ -21,8 +21,10 @@ import './App.css'
 
 type Status = 'loading' | 'ready' | 'error'
 type Selection = { province: string; city: string | null }
+type View = 'map' | 'report'
 
 export default function App() {
+  const [view, setView] = useState<View>('report')
   const [visits, setVisits] = useState<Visit[]>([])
   const [selection, setSelection] = useState<Selection | null>(null)
   const [status, setStatus] = useState<Status>('loading')
@@ -159,34 +161,59 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div>
-          <h1>人生轨迹地图</h1>
-          <p className="subtitle">点亮去过的省份和城市，记下当时的故事。</p>
-        </div>
-        <p className="stats">
-          <span>
-            <strong>{groups.size}</strong> / {TOTAL_PROVINCES} 个省级行政区
-          </span>
-          <span>
-            <strong>{cityPoints.length}</strong> 个城市
-          </span>
-          <span>
-            <strong>{visits.length}</strong> 条记录
-          </span>
-        </p>
-      </header>
+      <nav className="app-nav" aria-label="功能导航">
+        <button
+          type="button"
+          className={view === 'map' ? 'active' : ''}
+          aria-current={view === 'map' ? 'page' : undefined}
+          onClick={() => setView('map')}
+        >
+          人生轨迹地图
+        </button>
+        <button
+          type="button"
+          className={view === 'report' ? 'active' : ''}
+          aria-current={view === 'report' ? 'page' : undefined}
+          onClick={() => setView('report')}
+        >
+          需求上线报表
+        </button>
+      </nav>
 
-      {status === 'error' && (
-        <div className="banner">
-          <span>无法加载记录：{error}</span>
-          <button type="button" onClick={retry}>
-            重试
-          </button>
-        </div>
-      )}
+      {view === 'report' ? (
+        <main className="report-page">
+          <ReleaseReportPanel />
+        </main>
+      ) : (
+        <>
+          <header className="app-header">
+            <div>
+              <h1>人生轨迹地图</h1>
+              <p className="subtitle">点亮去过的省份和城市，记下当时的故事。</p>
+            </div>
+            <p className="stats">
+              <span>
+                <strong>{groups.size}</strong> / {TOTAL_PROVINCES} 个省级行政区
+              </span>
+              <span>
+                <strong>{cityPoints.length}</strong> 个城市
+              </span>
+              <span>
+                <strong>{visits.length}</strong> 条记录
+              </span>
+            </p>
+          </header>
 
-      <main className="layout">
+          {status === 'error' && (
+            <div className="banner">
+              <span>无法加载记录：{error}</span>
+              <button type="button" onClick={retry}>
+                重试
+              </button>
+            </div>
+          )}
+
+          <main className="layout">
         <section className="map-card">
           <ChinaMap
             visitsByProvince={groups}
@@ -269,8 +296,9 @@ export default function App() {
             </section>
           )}
         </aside>
-        <BalanceCard />
-      </main>
+          </main>
+        </>
+      )}
     </div>
   )
 }

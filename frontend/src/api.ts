@@ -1,6 +1,15 @@
-import type { Visit, VisitInput, VisitPatch } from './types'
+import type {
+  ReleaseReport,
+  ReleaseReportCreate,
+  ReleaseReportSummary,
+  ReleaseReportUpdate,
+  Visit,
+  VisitInput,
+  VisitPatch,
+} from './types'
 
 const BASE = '/api/visits'
+const REPORT_BASE = '/api/release-reports'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
@@ -36,6 +45,29 @@ export const updateVisit = (id: number, patch: VisitPatch) =>
 
 export const removeVisit = (id: number) =>
   request<void>(`${BASE}/${id}`, { method: 'DELETE' })
+
+export const listReleaseReports = () =>
+  request<ReleaseReportSummary[]>(REPORT_BASE)
+
+export const getReleaseReport = (weekStart: string) =>
+  request<ReleaseReport>(`${REPORT_BASE}/${weekStart}`)
+
+export const createReleaseReport = (input: ReleaseReportCreate) =>
+  request<ReleaseReport>(REPORT_BASE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+export const updateReleaseReport = (
+  weekStart: string,
+  input: ReleaseReportUpdate,
+) =>
+  request<ReleaseReport>(`${REPORT_BASE}/${weekStart}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '请求失败'

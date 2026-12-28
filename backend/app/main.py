@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import AsyncIterator
 
 import psycopg
@@ -6,8 +7,16 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-from . import db, deepseek
-from .schemas import VisitCreate, VisitOut, VisitUpdate
+from . import db
+from .schemas import (
+    ReleaseReportCreate,
+    ReleaseReportOut,
+    ReleaseReportSummary,
+    ReleaseReportUpdate,
+    VisitCreate,
+    VisitOut,
+    VisitUpdate,
+)
 
 
 @asynccontextmanager
@@ -66,10 +75,40 @@ def delete_visit(visit_id: int) -> Response:
     return Response(status_code=204)
 
 
-@app.get("/api/balance")
-def get_balance() -> dict:
-    """代理 DeepSeek 余额查询，key 只留在后端。"""
-    try:
-        return deepseek.get_balance()
-    except deepseek.DeepSeekError as error:
-        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+@app.get("/api/release-reports", response_model=list[ReleaseReportSummary])
+def list_release_reports() -> list[dict]:
+    return db.list_release_reports()
+
+
+@app.get("/api/release-reports/{week_start}", response_model=ReleaseReportOut)
+def get_release_report(week_start: date) -> dict:
+    report = db.get_release_report(week_start)
+    if report is None:
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return report
+
+
+@app.post("/api/release-reports", response_model=ReleaseReportOut, status_code=201)
+def create_release_report(payload: ReleaseReportCreate) -> dict:
+    items: list[dict] = []
+    if payload.copy_from_week is not None:
+        source = db.get_release_report(payload.copy_from_week)
+        if source is None:
+            raise HTTPException(status_code=404, detail="要复制的历史周报不存在")
+        items = source["items"]
+
+    report = db.create_release_report(payload.week_start, items)
+    if report is None:
+        raise HTTPException(status_code=409, detail="该周报表已存在")
+    return report
+
+
+@app.put("/api/release-reports/{week_start}", response_model=ReleaseReportOut)
+def save_release_report(
+    week_start: date, payload: ReleaseReportUpdate
+) -> dict:
+    items = [item.model_dump(mode="json") for item in payload.items]
+    report = db.save_release_report(week_start, items)
+    if report is None:
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return report

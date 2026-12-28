@@ -26,3 +26,34 @@ export type Visit = {
 
 export type VisitInput = Omit<Visit, 'id' | 'createdAt' | 'updatedAt'>
 export type VisitPatch = Partial<VisitInput>
+
+export const RELEASE_NODE_STATUSES = ['launch', 'complete', 'pending'] as const
+export type ReleaseNodeStatus = (typeof RELEASE_NODE_STATUSES)[number]
+
+export type ReleaseItem = {
+  id: string
+  title: string
+  owner: string
+  plannedDate: string | null
+  status: ReleaseNodeStatus
+}
+
+export type ReleaseReport = {
+  weekStart: string
+  items: ReleaseItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type ReleaseReportUpdate = Pick<ReleaseReport, 'items'>
+
+export type ReleaseReportSummary = {
+  weekStart: string
+  itemCount: number
+  updatedAt: string
+}
+
+export type ReleaseReportCreate = {
+  weekStart: string
+  copyFromWeek: string | null
+}
