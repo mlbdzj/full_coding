@@ -246,15 +246,15 @@
 }
 
 .release-dot--launch {
-  background: #2869e8;
+  background: #229a68;
 }
 
 .release-dot--complete {
-  background: #409471;
+  background: #3478dc;
 }
 
 .release-dot--verify {
-  background: #2f9e8f;
+  background: #8b5cf6;
 }
 
 .release-dot--today {
@@ -338,6 +338,29 @@
 .release-legend .release-dot {
   width: 9px;
   height: 9px;
+}
+
+.release-report-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #edf1f6;
+}
+
+.release-delete-report {
+  padding: 8px 13px;
+  border-color: #efcaca;
+  background: #fffafa;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.release-delete-report:hover:not(:disabled) {
+  border-color: #dc9c9c;
+  background: #fff2f2;
+  color: var(--danger);
 }
 
 .release-progress-dot {
@@ -489,7 +512,8 @@
   cursor: not-allowed;
 }
 
-.release-edit-flags {
+.release-edit-flags,
+.release-edit-types {
   display: grid;
   gap: 8px;
 }
@@ -532,6 +556,28 @@
   margin-top: 12px;
   color: var(--danger);
   font-size: 14px;
+}
+
+.release-date-warnings {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #f0d39a;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #8a5a0a;
+  font-size: 13px;
+}
+
+.release-date-warnings strong {
+  display: block;
+  color: #9a6208;
+  font-size: 13px;
+}
+
+.release-date-warnings ul {
+  margin: 5px 0 0;
+  padding-left: 20px;
+  line-height: 1.55;
 }
 
 .release-add-button {

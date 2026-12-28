@@ -69,6 +69,9 @@ export const updateReleaseReport = (
     body: JSON.stringify(input),
   })
 
+export const removeReleaseReport = (weekStart: string) =>
+  request<void>(`${REPORT_BASE}/${weekStart}`, { method: 'DELETE' })
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '请求失败'
 }

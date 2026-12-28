@@ -45,6 +45,7 @@ class VisitOut(VisitBase):
 
 ReleaseNodeStatus = Literal["launch", "complete", "verify", "pending"]
 ReleaseProgress = Literal["normal", "risk", "delayed"]
+ReleaseItemType = Literal["development", "operations"]
 ReleaseTitle = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
@@ -61,6 +62,7 @@ class ReleaseItem(BaseModel):
     owner: ReleaseOwner
     planned_date: date | None = None
     status: ReleaseNodeStatus = "pending"
+    item_type: ReleaseItemType = "development"
     progress: ReleaseProgress = "normal"
     is_today: bool = False
 

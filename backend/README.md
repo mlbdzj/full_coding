@@ -33,6 +33,7 @@ docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/001_init.sql
 docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/002_release_report.sql
 docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/003_weekly_release_reports.sql
 docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/004_release_node_details.sql
+docker exec -i pg psql -U postgres -d full_coding_dev < /opt/pg/005_release_item_types.sql
 ```
 
 也可以在本机装过 psql 的前提下，直接走隧道执行 `psql $env:DATABASE_URL -f backend\sql\001_init.sql`。
@@ -50,11 +51,11 @@ uv run uvicorn app.main:app --reload --port 8000
 
 - 本地：`backend/.env` 指向 `full_coding_dev`
 - 线上：在服务器设置环境变量 `DATABASE_URL=...full_coding...`；`load_dotenv` 不覆盖已存在的变量，所以真实环境变量优先，`.env` 只在本地生效
-- 正式库同样需要按编号执行 `sql/001_init.sql`、`sql/002_release_report.sql`、`sql/003_weekly_release_reports.sql` 和 `sql/004_release_node_details.sql`
+- 正式库同样需要按编号执行 `sql/001_init.sql`、`sql/002_release_report.sql`、`sql/003_weekly_release_reports.sql`、`sql/004_release_node_details.sql` 和 `sql/005_release_item_types.sql`
 
 ## 表结构管理
 
-- `sql/001_init.sql` 管理足迹表；`002` 创建初始报表数据；`003` 升级为按周保存的 `release_reports`；`004` 为节点补充进度和当日标记
+- `sql/001_init.sql` 管理足迹表；`002` 创建初始报表数据；`003` 升级为按周保存的 `release_reports`；`004` 补充进度和当日标记；`005` 补充事项类型
 - 应用启动只做 `to_regclass` 检查，不建表、不改表，因此运行账号可以只给 DML 权限
 - 后续改结构时**新增** `002_xxx.sql`，不要修改 `001_init.sql`：已执行过的库不会重跑它
 - SQL 文件里是裸 `CREATE TABLE`，重复执行会报 `already exists`，正说明已建好
@@ -66,7 +67,7 @@ uv run uvicorn app.main:app --reload --port 8000
 - 连接池 `min_size=1, max_size=5`，避免每个请求都重新握手（远程库上这一步开销明显）
 - 记录字段：`province`、`city`、`place`、`visitedMonth`（`YYYY-MM`）、`category`、`rating`（1–5，可空）、`note`
 - 表结构：`visits`，主键 `id` 为 `bigint identity`，`visited_month` 为 `char(7)`，时间字段为 `timestamptz`
-- 周报字段：`week_start`（周一且唯一）、`items`（JSONB 数组，包含需求、负责人、预计日期、节点类型、进度标记和当日标记）、`created_at` 和 `updated_at`
+- 周报字段：`week_start`（周一且唯一）、`items`（JSONB 数组，包含需求、负责人、事项类型、预计日期、节点类型、进度标记和当日标记）、`created_at` 和 `updated_at`
 - 隧道断开或数据库重启时接口返回 503，不会抛 500
 
 ## 从 SQLite 搬迁历史数据

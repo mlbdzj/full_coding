@@ -46,6 +46,7 @@ npm run dev
 | GET | `/api/release-reports/{week_start}` | 读取某一周报表 |
 | POST | `/api/release-reports` | 新建本周报表，可选复制历史周 |
 | PUT | `/api/release-reports/{week_start}` | 保存某一周报表 |
+| DELETE | `/api/release-reports/{week_start}` | 删除某一周报表 |
 
 ## 地图数据
 

@@ -112,3 +112,10 @@ def save_release_report(
     if report is None:
         raise HTTPException(status_code=404, detail="该周报表不存在")
     return report
+
+
+@app.delete("/api/release-reports/{week_start}", status_code=204)
+def delete_release_report(week_start: date) -> Response:
+    if not db.delete_release_report(week_start):
+        raise HTTPException(status_code=404, detail="该周报表不存在")
+    return Response(status_code=204)

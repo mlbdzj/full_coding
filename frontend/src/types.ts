@@ -38,12 +38,16 @@ export type ReleaseNodeStatus = (typeof RELEASE_NODE_STATUSES)[number]
 export const RELEASE_NODE_PROGRESSES = ['normal', 'risk', 'delayed'] as const
 export type ReleaseNodeProgress = (typeof RELEASE_NODE_PROGRESSES)[number]
 
+export const RELEASE_ITEM_TYPES = ['development', 'operations'] as const
+export type ReleaseItemType = (typeof RELEASE_ITEM_TYPES)[number]
+
 export type ReleaseItem = {
   id: string
   title: string
   owner: string
   plannedDate: string | null
   status: ReleaseNodeStatus
+  itemType: ReleaseItemType
   progress: ReleaseNodeProgress
   isToday: boolean
 }

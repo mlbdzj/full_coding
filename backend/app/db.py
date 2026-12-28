@@ -170,6 +170,15 @@ def save_release_report(week_start, items: list[dict]) -> dict | None:
     return row or None
 
 
+def delete_release_report(week_start) -> bool:
+    with connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM release_reports WHERE week_start = %s", (week_start,)
+        )
+        deleted = cursor.rowcount
+    return deleted > 0
+
+
 def create_visit(values: dict) -> dict:
     now = _now()
     with connection() as conn:
